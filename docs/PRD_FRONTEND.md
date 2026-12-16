@@ -2,7 +2,7 @@
 ## Portal Donasi & Kas Baksos Kampus (Topik #10)
 
 > **Mata Kuliah**: Cloud Computing & Containerization (Tugas Besar UAS)  
-> **Peran**: Frontend Developer (HTML, CSS, Vanilla JS — Inspirasi Kitabisa.com)  
+> **Peran**: Frontend Developer — Haifa Mohammad Adam (`101012330060`)  
 > **Inspirasi Produk**: Kitabisa.com (Clean, hangat, transparan, tombol donasi menonjol, filter kategori, doa donatur)  
 > **Folder Kerja**: `frontend/`  
 > **Integrasi dengan Tim**: Backend (`backend/`) & DevOps (Disajikan langsung oleh Nginx Reverse Proxy di port `8080`)

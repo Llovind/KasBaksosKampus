@@ -12,9 +12,9 @@ Aplikasi web fullstack berbasis kontainer untuk pencatatan transparansi dana sos
 
 | No | Nama | NIM | Peran | Branch Kerja |
 |---|---|---|---|---|
-| 1 | *(Isi Nama)* | *(Isi NIM)* | DevOps (Docker, Nginx LB, k6, Jenkins CI/CD) | `feat/devops` / `main` |
-| 2 | *(Isi Nama)* | *(Isi NIM)* | Backend Developer (Python Flask REST API & SQLite) | `feat/backend` |
-| 3 | *(Isi Nama)* | *(Isi NIM)* | Frontend Developer (HTML, CSS, Vanilla JS `fetch()`) | `feat/frontend` |
+| 1 | Lovind Luthfan Hakeem Firdaus | 101012330245 | DevOps (Docker, Nginx LB, k6, Jenkins CI/CD) | `feat/devops` / `main` |
+| 2 | Ibrahim Abdul Halim | 101012300384 | Backend Developer (Python Flask REST API & SQLite) | `feat/backend` |
+| 3 | Haifa Mohammad Adam | 101012330060 | Frontend Developer (HTML, CSS, Vanilla JS `fetch()`) | `feat/frontend` |
 
 > Dokumen spesifikasi detail untuk pengembangan tiap peran tersedia di:
 > - [PRD Backend](docs/PRD_BACKEND.md)

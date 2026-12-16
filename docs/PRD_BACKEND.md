@@ -2,7 +2,7 @@
 ## Portal Donasi & Kas Baksos Kampus (Topik #10)
 
 > **Mata Kuliah**: Cloud Computing & Containerization (Tugas Besar UAS)  
-> **Peran**: Backend Developer (Python REST API & Database Persistence)  
+> **Peran**: Backend Developer — Ibrahim Abdul Halim (`101012300384`)  
 > **Inspirasi Produk**: Kitabisa.com (Portal donasi mahasiswa + transparansi kas & penyaluran baksos)  
 > **Folder Kerja**: `backend/`  
 > **Integrasi dengan Tim**: Frontend (`frontend/`) & DevOps (Docker, Nginx Load Balancer, Named Volume `social-charity-data`, Grafana k6, Jenkins CI/CD)
