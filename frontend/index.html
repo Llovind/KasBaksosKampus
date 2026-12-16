@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KasBaksos Kampus — DevOps Stub</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f4f7fa;
+      color: #1e293b;
+      margin: 0;
+      padding: 2rem;
+    }
+    .card {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5ecf2;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    h1 { margin-top: 0; color: #00aeef; }
+    .badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-family: monospace;
+    }
+    button {
+      background: #ec1c69;
+      color: #fff;
+      border: none;
+      padding: 0.65rem 1.1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 1rem;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>KasBaksos Kampus (DevOps Stub)</h1>
+    <p>Halaman sementara untuk memverifikasi Nginx Reverse Proxy, Round Robin, dan Named Volume. Akan digantikan oleh UI penuh dari branch <code>feat/frontend</code> (lihat <code>docs/PRD_FRONTEND.md</code>).</p>
+    <p>Served by Container (<code>X-Handled-By</code>): <span id="containerId" class="badge">Memuat...</span></p>
+    <button id="btnPing">Uji Round Robin (/health)</button>
+    <pre id="output">Menunggu respons API...</pre>
+  </div>
+
+  <script>
+    const containerEl = document.getElementById('containerId');
+    const outputEl = document.getElementById('output');
+
+    async function checkHealth() {
+      const res = await fetch('/health');
+      const handledBy = res.headers.get('X-Handled-By');
+      const data = await res.json();
+      containerEl.textContent = handledBy || data.container_id || '-';
+      outputEl.textContent = JSON.stringify({ header_X_Handled_By: handledBy, body: data }, null, 2);
+    }
+
+    document.getElementById('btnPing').addEventListener('click', checkHealth);
+    checkHealth();
+  </script>
+</body>
+</html>

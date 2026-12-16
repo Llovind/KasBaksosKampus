@@ -1,0 +1,127 @@
+# KasBaksos Kampus — Portal Donasi & Kas Baksos Kampus
+
+> **Tugas Besar Akhir Semester (UAS) — Cloud Computing & Containerization**  
+> **Topik #10**: Portal Donasi & Kas Baksos Kampus  
+> **Dosen Pengampu**: CSO
+
+Aplikasi web fullstack berbasis kontainer untuk pencatatan transparansi dana sosial mahasiswa (terinspirasi dari Kitabisa.com) yang menghubungkan entitas **Donasi Masuk (`donations`)** dan **Pos Pengeluaran Bantuan (`expenses`)**, lengkap dengan **Nginx Reverse Proxy Load Balancer (Round Robin)**, **Horizontal Scaling Docker Compose**, **Docker Named Volume (`social-charity-data`)**, pengujian beban **Grafana k6**, dan otomatisasi **Jenkins CI/CD**.
+
+---
+
+## 1. Anggota Tim & Pembagian Peran
+
+| No | Nama | NIM | Peran | Branch Kerja |
+|---|---|---|---|---|
+| 1 | *(Isi Nama)* | *(Isi NIM)* | DevOps (Docker, Nginx LB, k6, Jenkins CI/CD) | `feat/devops` / `main` |
+| 2 | *(Isi Nama)* | *(Isi NIM)* | Backend Developer (Python Flask REST API & SQLite) | `feat/backend` |
+| 3 | *(Isi Nama)* | *(Isi NIM)* | Frontend Developer (HTML, CSS, Vanilla JS `fetch()`) | `feat/frontend` |
+
+> Dokumen spesifikasi detail untuk pengembangan tiap peran tersedia di:
+> - [PRD Backend](docs/PRD_BACKEND.md)
+> - [PRD Frontend](docs/PRD_FRONTEND.md)
+
+---
+
+## 2. Arsitektur Jaringan & Storage
+
+Seluruh layanan berjalan terisolasi di dalam **Custom Bridge Network (`app-net`)** menggunakan Docker Embedded DNS (tanpa hardcode IP). Kontainer `backend` tidak mengekspos port host secara langsung agar dapat di-scale secara dinamis (`--scale backend=N`), dan seluruh data persisten tersimpan di Docker Named Volume **`social-charity-data`**.
+
+```mermaid
+flowchart LR
+    Client["Browser / Grafana k6"] -->|"HTTP :8080"| Nginx["Nginx Reverse Proxy & Static UI\n(Port 8080:80 | Round Robin + X-Handled-By)"]
+
+    subgraph AppNet["Docker Custom Bridge Network (app-net)"]
+        Nginx -->|"Embedded DNS :5000"| B1["backend-1\n(Flask + Gunicorn)"]
+        Nginx -->|"Embedded DNS :5000"| B2["backend-2\n(Flask + Gunicorn)"]
+        Nginx -->|"Embedded DNS :5000"| B3["backend-N\n(Flask + Gunicorn)"]
+        B1 --> Vol[("Named Volume\nsocial-charity-data\n(/data/charity.db - SQLite WAL)")]
+        B2 --> Vol
+        B3 --> Vol
+    end
+```
+
+---
+
+## 3. Struktur Repositori
+
+```text
+KasBaksosKampus/
+├── backend/                # REST API Python (Flask + Gunicorn + SQLite WAL)
+│   ├── app.py
+│   └── requirements.txt
+├── frontend/               # Antarmuka Web Statis (HTML5, CSS3, Vanilla JS)
+│   └── index.html
+├── docs/                   # PRD Backend & Frontend
+│   ├── PRD_BACKEND.md
+│   └── PRD_FRONTEND.md
+├── tests/                  # Skrip stress test Grafana k6 (Stage 3)
+├── Dockerfile              # Image builder untuk layanan backend
+├── nginx.conf              # Konfigurasi Reverse Proxy Round Robin & X-Handled-By
+├── docker-compose.yml      # Orkestrasi multi-container, app-net, social-charity-data
+├── Jenkinsfile             # Pipeline CI/CD 4 Stages (Stage 4)
+└── README.md
+```
+
+---
+
+## 4. Daftar Endpoint API
+
+Semua respons API menyertakan header `X-Handled-By: <container_id>` dan field JSON `"container_id"`.
+
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| `GET` | `/health` | Health check layanan + identitas kontainer |
+| `GET` | `/summary` | Ringkasan total donasi terverifikasi, pengeluaran, saldo kas, dan progress |
+| `GET` | `/donations` | Daftar donasi masuk (mendukung `?category=`, `?status=`, `?search=`) |
+| `POST` | `/donations` | Tambah donasi baru |
+| `PUT` | `/donations/{id}` | Edit data/status donasi |
+| `PATCH` | `/donations/{id}/status` | Ubah status verifikasi donasi (`Pending` → `Terverifikasi` / `Ditolak`) |
+| `DELETE` | `/donations/{id}` | Hapus donasi (dengan validasi saldo kas) |
+| `GET` | `/expenses` | Daftar pos pengeluaran bantuan (mendukung `?category=`, `?status=`, `?search=`) |
+| `POST` | `/expenses` | Catat pengeluaran bantuan baru (validasi saldo cukup) |
+| `PUT` | `/expenses/{id}` | Edit data/status pengeluaran |
+| `PATCH` | `/expenses/{id}/status` | Ubah status pengeluaran (`Diajukan` → `Disalurkan` / `Dibatalkan`) |
+| `DELETE` | `/expenses/{id}` | Hapus pengeluaran bantuan |
+
+---
+
+## 5. Panduan Instalasi & Pengujian Lokal
+
+### Menjalankan Aplikasi dengan Horizontal Scaling (3 Replika)
+```bash
+docker compose up -d --build --scale backend=3
+```
+Buka aplikasi di browser: `http://localhost:8080`
+
+### Verifikasi Nginx Round Robin (`X-Handled-By`)
+```bash
+# PowerShell
+1..6 | ForEach-Object { (Invoke-WebRequest -Uri http://localhost:8080/health -UseBasicParsing).Headers["X-Handled-By"] }
+
+# Bash / Linux / macOS
+for i in {1..6}; do curl -sI http://localhost:8080/health | grep -i X-Handled-By; done
+```
+
+### Verifikasi Data Immunity (Named Volume `social-charity-data`)
+```bash
+# 1. Tambah data donasi via API/UI
+# 2. Hapus paksa semua kontainer backend
+docker rm -f $(docker compose ps -q backend)
+
+# 3. Jalankan kembali klaster backend
+docker compose up -d --scale backend=3
+
+# 4. Pastikan data tetap utuh
+curl -s http://localhost:8080/donations
+```
+
+---
+
+## 6. Hasil Benchmark Grafana k6 (1 Replika vs N Replika)
+
+*(Akan diisi setelah eksekusi `tests/stress_test.js` pada aplikasi final)*
+
+| Skenario | Jumlah Replika | Virtual Users (Peak) | Throughput (RPS) | Latency `p(95)` | Error Rate | Status Target (`p95 < 300ms`, `err < 1%`) |
+|---|---:|---:|---:|---:|---:|---|
+| Baseline | 1 Replika | - | - | - | - | Pending |
+| Scale-Out | 3 Replika | - | - | - | - | Pending |
