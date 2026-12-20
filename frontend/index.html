@@ -2,78 +2,310 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KasBaksos Kampus — DevOps Stub</title>
-  <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #f4f7fa;
-      color: #1e293b;
-      margin: 0;
-      padding: 2rem;
-    }
-    .card {
-      max-width: 680px;
-      margin: 0 auto;
-      background: #ffffff;
-      border: 1px solid #e5ecf2;
-      border-radius: 12px;
-      padding: 1.5rem;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
-    }
-    h1 { margin-top: 0; color: #00aeef; }
-    .badge {
-      display: inline-block;
-      background: #e0f2fe;
-      color: #0369a1;
-      padding: 0.35rem 0.75rem;
-      border-radius: 999px;
-      font-weight: 600;
-      font-family: monospace;
-    }
-    button {
-      background: #ec1c69;
-      color: #fff;
-      border: none;
-      padding: 0.65rem 1.1rem;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 1rem;
-    }
-    pre {
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 1rem;
-      border-radius: 8px;
-      overflow-x: auto;
-      font-size: 0.85rem;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="KasBaksos Kampus — Portal Transparansi Donasi & Kas Baksos Mahasiswa" />
+  <title>KasBaksos Kampus — Portal Transparansi Dana Sosial Mahasiswa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💙</text></svg>" />
 </head>
 <body>
-  <div class="card">
-    <h1>KasBaksos Kampus (DevOps Stub)</h1>
-    <p>Halaman sementara untuk memverifikasi Nginx Reverse Proxy, Round Robin, dan Named Volume. Akan digantikan oleh UI penuh dari branch <code>feat/frontend</code> (lihat <code>docs/PRD_FRONTEND.md</code>).</p>
-    <p>Served by Container (<code>X-Handled-By</code>): <span id="containerId" class="badge">Memuat...</span></p>
-    <button id="btnPing">Uji Round Robin (/health)</button>
-    <pre id="output">Menunggu respons API...</pre>
+  <!-- ============================ NAVBAR ============================ -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#" aria-label="KasBaksos Kampus">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.4 2.4.8-1.3 2.3-2.4 4.4-2.4 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>KasBaksos <span>Kampus</span></strong>
+          <small>Portal Transparansi Dana Sosial Mahasiswa</small>
+        </span>
+      </a>
+
+      <div class="nav-actions">
+        <div class="server-pill" id="serverPill" title="Container backend yang melayani request terakhir (header X-Handled-By)">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="server-label">Server:</span>
+          <code id="serverId">-</code>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnTestLb" type="button" title="Kirim beberapa request untuk melihat Round Robin Nginx">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>Uji LB</span>
+        </button>
+        <button class="btn btn-outline hide-mobile" type="button" data-open="expense">Catat Pengeluaran</button>
+        <button class="btn btn-primary hide-mobile" type="button" data-open="donation">Donasi Sekarang</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================ HERO ============================ -->
+  <section class="container hero">
+    <div class="hero-card">
+      <div class="hero-text">
+        <span class="eyebrow">💙 Galang Dana Baksos Mahasiswa</span>
+        <h1>Bersama Wujudkan Baksos Kampus yang Transparan</h1>
+        <p>Setiap rupiah yang masuk dan disalurkan tercatat terbuka. Lihat siapa saja Orang Baik yang berdonasi, ke mana dana mengalir, dan berapa sisa kas yang tersedia.</p>
+      </div>
+
+      <div class="progress-box" aria-live="polite">
+        <div class="raised">
+          <span class="amount-xl" id="sumVerified"><span class="skeleton-text w-40"></span></span>
+          <span class="muted">terkumpul dari target <strong id="sumTarget">-</strong></span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-meta">
+          <span><strong id="sumPercent">0%</strong> tercapai</span>
+          <span><strong id="sumDonors">0</strong> donatur</span>
+          <span><strong id="sumPendingSmall">Rp 0</strong> menunggu verifikasi</span>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="button" data-open="donation">
+          Donasi Sekarang
+        </button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <article class="kpi">
+        <div class="kpi-icon kpi-green" aria-hidden="true">✅</div>
+        <div>
+          <p class="kpi-label">Donasi Terverifikasi</p>
+          <p class="kpi-value" id="kpiVerified">-</p>
+        </div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-icon kpi-blue" aria-hidden="true">📦</div>
+        <div>
+          <p class="kpi-label">Total Pengeluaran Bantuan</p>
+          <p class="kpi-value" id="kpiExpenses">-</p>
+        </div>
+      </article>
+      <article class="kpi kpi-highlight">
+        <div class="kpi-icon kpi-pink" aria-hidden="true">💰</div>
+        <div>
+          <p class="kpi-label">Saldo Kas Tersedia</p>
+          <p class="kpi-value" id="kpiBalance">-</p>
+        </div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-icon kpi-amber" aria-hidden="true">⏳</div>
+        <div>
+          <p class="kpi-label">Menunggu Verifikasi</p>
+          <p class="kpi-value" id="kpiPending">-</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============================ MAIN / TABS ============================ -->
+  <main class="container main">
+    <div class="tabs" role="tablist" aria-label="Data kas baksos">
+      <button class="tab active" type="button" role="tab" id="tab-donations" aria-selected="true" aria-controls="panel-donations" data-tab="donations">
+        💝 Donasi Masuk <span class="tab-count" id="countDonations">0</span>
+      </button>
+      <button class="tab" type="button" role="tab" id="tab-expenses" aria-selected="false" aria-controls="panel-expenses" data-tab="expenses">
+        📦 Transparansi Pengeluaran <span class="tab-count" id="countExpenses">0</span>
+      </button>
+    </div>
+
+    <!-- ---------- Tab 1: Donasi ---------- -->
+    <section class="panel" id="panel-donations" role="tabpanel" aria-labelledby="tab-donations">
+      <div class="panel-head">
+        <div>
+          <h2>Doa-doa Orang Baik</h2>
+          <p class="muted">Daftar donasi masuk beserta doa &amp; dukungan dari para donatur.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="chips" id="chipsDonations" data-scope="donations" role="group" aria-label="Filter kategori donasi"></div>
+        <div class="toolbar-row">
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="searchDonations" data-scope="donations" placeholder="Cari nama donatur atau doa…" autocomplete="off" aria-label="Cari donasi" />
+          </label>
+          <select class="select" id="statusDonations" data-scope="donations" aria-label="Filter status donasi"></select>
+        </div>
+      </div>
+      <div class="list" id="listDonations" aria-live="polite"></div>
+    </section>
+
+    <!-- ---------- Tab 2: Pengeluaran ---------- -->
+    <section class="panel" id="panel-expenses" role="tabpanel" aria-labelledby="tab-expenses" hidden>
+      <div class="balance-banner">
+        <div>
+          <p class="muted">Saldo kas tersedia untuk dialokasikan</p>
+          <p class="balance-value" id="bannerBalance">-</p>
+        </div>
+        <button class="btn btn-secondary" type="button" data-open="expense">+ Catat Pengeluaran</button>
+      </div>
+      <div class="toolbar">
+        <div class="chips" id="chipsExpenses" data-scope="expenses" role="group" aria-label="Filter kategori pengeluaran"></div>
+        <div class="toolbar-row">
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="searchExpenses" data-scope="expenses" placeholder="Cari judul atau penerima…" autocomplete="off" aria-label="Cari pengeluaran" />
+          </label>
+          <select class="select" id="statusExpenses" data-scope="expenses" aria-label="Filter status pengeluaran"></select>
+        </div>
+      </div>
+      <div class="list" id="listExpenses" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>KasBaksos Kampus</strong> · Tugas Besar Cloud Computing &amp; Containerization
+      </div>
+      <div class="lb-history">
+        <span class="muted">Dilayani oleh:</span>
+        <span id="lbHistory" class="lb-chips"><code>-</code></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- CTA melayang khusus mobile (ala Kitabisa) -->
+  <div class="mobile-cta">
+    <button class="btn btn-outline" type="button" data-open="expense">Catat Pengeluaran</button>
+    <button class="btn btn-primary" type="button" data-open="donation">Donasi Sekarang</button>
   </div>
 
-  <script>
-    const containerEl = document.getElementById('containerId');
-    const outputEl = document.getElementById('output');
+  <!-- ============================ MODAL: DONASI ============================ -->
+  <div class="modal" id="donationModal" role="dialog" aria-modal="true" aria-labelledby="donationModalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="donationModalTitle">Donasi Sekarang</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Tutup">✕</button>
+      </div>
+      <form id="donationForm" class="modal-body" novalidate>
+        <div class="field">
+          <label>Pilih nominal donasi</label>
+          <div class="quick-amounts" id="quickAmounts"></div>
+          <div class="input-prefix">
+            <span>Rp</span>
+            <input type="text" inputmode="numeric" name="amount" id="donAmount" placeholder="Nominal lainnya (min. 1.000)" autocomplete="off" />
+          </div>
+          <small class="field-error"></small>
+        </div>
 
-    async function checkHealth() {
-      const res = await fetch('/health');
-      const handledBy = res.headers.get('X-Handled-By');
-      const data = await res.json();
-      containerEl.textContent = handledBy || data.container_id || '-';
-      outputEl.textContent = JSON.stringify({ header_X_Handled_By: handledBy, body: data }, null, 2);
-    }
+        <div class="field">
+          <label for="donCategory">Kategori baksos</label>
+          <select class="select" name="category" id="donCategory"></select>
+          <small class="field-error"></small>
+        </div>
 
-    document.getElementById('btnPing').addEventListener('click', checkHealth);
-    checkHealth();
-  </script>
+        <div class="field">
+          <label for="donName">Nama donatur</label>
+          <input type="text" name="donor_name" id="donName" maxlength="100" placeholder="Nama lengkap kamu" autocomplete="name" />
+          <small class="field-error"></small>
+          <label class="checkbox">
+            <input type="checkbox" name="is_anonymous" id="donAnon" />
+            <span>Sembunyikan nama saya (Donasi sebagai <strong>Orang Baik</strong>)</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="donNim">NIM / Prodi <span class="optional">(opsional)</span></label>
+          <input type="text" name="nim" id="donNim" maxlength="100" placeholder="cth. 1301210001 / Informatika" />
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field">
+          <label for="donMessage">Doa &amp; pesan dukungan <span class="optional">(opsional)</span></label>
+          <textarea name="message" id="donMessage" rows="3" maxlength="300" placeholder="Tulis doa atau dukungan terbaikmu…"></textarea>
+          <div class="field-foot">
+            <small class="field-error"></small>
+            <small class="counter" id="donCounter">0/300</small>
+          </div>
+        </div>
+
+        <div class="form-error" role="alert" hidden></div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close>Batal</button>
+          <button class="btn btn-primary" type="submit" id="donSubmit">Kirim Donasi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================ MODAL: PENGELUARAN ============================ -->
+  <div class="modal" id="expenseModal" role="dialog" aria-modal="true" aria-labelledby="expenseModalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="expenseModalTitle">Catat Pengeluaran Bantuan</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Tutup">✕</button>
+      </div>
+      <form id="expenseForm" class="modal-body" novalidate>
+        <div class="balance-hint" id="expBalanceHint">Saldo kas tersedia: <strong>-</strong></div>
+
+        <div class="field">
+          <label for="expTitle">Judul pengeluaran</label>
+          <input type="text" name="title" id="expTitle" maxlength="150" placeholder="cth. Paket sembako korban banjir" />
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="expCategory">Kategori</label>
+            <select class="select" name="category" id="expCategory"></select>
+            <small class="field-error"></small>
+          </div>
+          <div class="field">
+            <label for="expAmount">Nominal</label>
+            <div class="input-prefix">
+              <span>Rp</span>
+              <input type="text" inputmode="numeric" name="amount" id="expAmount" placeholder="0" autocomplete="off" />
+            </div>
+            <small class="field-error"></small>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="expRecipient">Penerima manfaat</label>
+          <input type="text" name="recipient" id="expRecipient" maxlength="150" placeholder="cth. Panti Asuhan Kasih Bunda" />
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field">
+          <label for="expNotes">Rincian / catatan <span class="optional">(opsional)</span></label>
+          <textarea name="notes" id="expNotes" rows="3" maxlength="500" placeholder="Rincian barang, jumlah, atau bukti penyaluran"></textarea>
+          <small class="field-error"></small>
+        </div>
+
+        <div class="form-error" role="alert" hidden></div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close>Batal</button>
+          <button class="btn btn-secondary" type="submit" id="expSubmit">Simpan Pengeluaran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================ MODAL: KONFIRMASI ============================ -->
+  <div class="modal" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+    <div class="modal-dialog modal-sm">
+      <div class="modal-body confirm-body">
+        <div class="confirm-icon" aria-hidden="true">🗑️</div>
+        <h2 id="confirmTitle">Hapus data?</h2>
+        <p id="confirmText" class="muted"></p>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-confirm="no">Batal</button>
+          <button class="btn btn-danger" type="button" data-confirm="yes" id="confirmYes">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="assertive"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
