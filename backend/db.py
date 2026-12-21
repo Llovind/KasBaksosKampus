@@ -73,7 +73,9 @@ def get_available_balance(conn):
     return verified - active_expenses
 
 def seed_data():
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
         donation_count = conn.execute(
             "SELECT COUNT(*) FROM donations"
         ).fetchone()[0]
@@ -122,4 +124,9 @@ def seed_data():
                 (*expense, now, now) for expense in expenses
             ])
 
-            conn.commit()
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

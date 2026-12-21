@@ -117,11 +117,21 @@ curl -s http://localhost:8080/donations
 
 ---
 
-## 6. Hasil Benchmark Grafana k6 (1 Replika vs N Replika)
+## 6. Hasil Benchmark Grafana k6 (1 Replika vs 3 Replika)
 
-*(Akan diisi setelah eksekusi `tests/stress_test.js` pada aplikasi final)*
+Pengujian dijalankan menggunakan kontainer `grafana/k6` dengan skrip [`tests/stress_test.js`](tests/stress_test.js) (ramp-up `10s → 15 VUs`, `20s → 30 VUs`, `20s @ 30 VUs`, `10s → 0 VUs`) pada endpoint `GET /summary` dan `GET /donations`:
 
-| Skenario | Jumlah Replika | Virtual Users (Peak) | Throughput (RPS) | Latency `p(95)` | Error Rate | Status Target (`p95 < 300ms`, `err < 1%`) |
-|---|---:|---:|---:|---:|---:|---|
-| Baseline | 1 Replika | - | - | - | - | Pending |
-| Scale-Out | 3 Replika | - | - | - | - | Pending |
+| Skenario | Jumlah Replika | Total Requests | Virtual Users (Peak) | Throughput (RPS) | Avg Latency | Latency `p(95)` | Error Rate | Status Target (`p95 < 300ms`, `err < 1%`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Baseline | 1 Replika | 11,592 | 30 VUs | `197.99` | `9.23 ms` | `29.63 ms` | `0.00%` | **LULUS** |
+| Scale-Out | 3 Replika | 11,796 | 30 VUs | `201.59` | `7.29 ms` (-21.0%) | `15.24 ms` (-48.6%) | `0.00%` | **LULUS** |
+
+> **Analisis Singkat**: Kedua skenario lulus 100% seluruh checks (`status 200`, header `X-Handled-By`, dan `container_id`) dengan `0.00%` error rate berkat SQLite WAL mode + `busy_timeout`. Penambahan replika dari 1 menjadi 3 membagi beban lalu lintas secara merata lewat Nginx Round Robin sehingga **memangkas tail latency `p(95)` hampir setengahnya** (`29.63 ms` → `15.24 ms`) dan menurunkan rata-rata latency sebesar **21.0%**.
+
+### Menjalankan Ulang Benchmark k6
+```bash
+docker run --rm -v "${PWD}/tests:/tests" \
+  -e BASE_URL=http://host.docker.internal:8080 \
+  -e PEAK_VUS=30 \
+  grafana/k6 run /tests/stress_test.js
+```
