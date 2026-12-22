@@ -48,17 +48,23 @@ flowchart LR
 KasBaksosKampus/
 ├── backend/                # REST API Python (Flask + Gunicorn + SQLite WAL)
 │   ├── app.py
+│   ├── db.py
 │   └── requirements.txt
 ├── frontend/               # Antarmuka Web Statis (HTML5, CSS3, Vanilla JS)
-│   └── index.html
-├── docs/                   # PRD Backend & Frontend
+│   ├── index.html
+│   ├── css/styles.css
+│   └── js/{api.js, app.js}
+├── docs/                   # PRD Backend, PRD Frontend, & Panduan Video Demo
 │   ├── PRD_BACKEND.md
-│   └── PRD_FRONTEND.md
-├── tests/                  # Skrip stress test Grafana k6 (Stage 3)
+│   ├── PRD_FRONTEND.md
+│   └── DEMO_SCRIPT.md
+├── tests/                  # Skrip stress test Grafana k6
+│   └── stress_test.js
 ├── Dockerfile              # Image builder untuk layanan backend
+├── Dockerfile.nginx        # Image builder untuk layanan Nginx + static frontend
 ├── nginx.conf              # Konfigurasi Reverse Proxy Round Robin & X-Handled-By
 ├── docker-compose.yml      # Orkestrasi multi-container, app-net, social-charity-data
-├── Jenkinsfile             # Pipeline CI/CD 4 Stages (Stage 4)
+├── Jenkinsfile             # Pipeline CI/CD 4 Stages (Checkout, Syntax, Deploy, Health)
 └── README.md
 ```
 
@@ -135,3 +141,16 @@ docker run --rm -v "${PWD}/tests:/tests" \
   -e PEAK_VUS=30 \
   grafana/k6 run /tests/stress_test.js
 ```
+
+---
+
+## 7. Otomatisasi CI/CD Pipeline (Jenkins & GitHub Webhook)
+
+Berkas deklaratif [`Jenkinsfile`](Jenkinsfile) mengeksekusi 4 stage wajib secara otomatis setiap kali ada `git push` ke branch `main`:
+
+1. **Checkout SCM**: Menarik kode terbaru dari repositori GitHub.
+2. **Syntax & Integrity Test**: Menjalankan `python3 -m py_compile backend/app.py backend/db.py` dan `docker compose config -q`.
+3. **Build & Scale Deploy**: Membangun ulang image backend & Nginx (`Dockerfile` + `Dockerfile.nginx`) serta menjalankan klaster dengan `docker compose up -d --build --scale backend=2`.
+4. **Health Check Verification**: Menguji endpoint `GET /health` melalui Nginx menggunakan `curl -fsSi` dan memverifikasi header `X-Handled-By`.
+
+*(Panduan konfigurasi Webhook & skrip perekaman video demo 6–8 menit tersedia di [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).)*
