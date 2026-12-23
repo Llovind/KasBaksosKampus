@@ -154,3 +154,5 @@ Berkas deklaratif [`Jenkinsfile`](Jenkinsfile) mengeksekusi 4 stage wajib secara
 4. **Health Check Verification**: Menguji endpoint `GET /health` melalui Nginx menggunakan `curl -fsSi` dan memverifikasi header `X-Handled-By`.
 
 *(Panduan konfigurasi Webhook & skrip perekaman video demo 6–8 menit tersedia di [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).)*
+
+- **Status CI/CD**: Terhubung ke Jenkins lokal melalui GitHub Webhook (verified via `push` trigger).
