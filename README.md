@@ -156,3 +156,5 @@ Berkas deklaratif [`Jenkinsfile`](Jenkinsfile) mengeksekusi 4 stage wajib secara
 *(Panduan konfigurasi Webhook & skrip perekaman video demo 6–8 menit tersedia di [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).)*
 
 - **Status CI/CD**: Terhubung ke Jenkins lokal melalui GitHub Webhook (verified via `push` trigger).
+
+<!-- demo webhook trigger -->
