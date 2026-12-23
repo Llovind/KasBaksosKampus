@@ -4,7 +4,8 @@ Portal pencatatan dan transparansi dana bakti sosial mahasiswa berbasis kontaine
 
 **Mata Kuliah:** Cloud Computing & Containerization (Tugas Besar UAS)  
 **Topik:** #10 — Portal Donasi & Kas Baksos Kampus  
-**Dosen Pengampu:** CSO
+**Dosen Pengampu:** CSO  
+**Video Demo:** [Google Drive — TUBES_CC](https://drive.google.com/drive/folders/1iNmrF6KFgtFtptnqFVPo_pHjkBVH_8D1)
 
 ## Anggota Kelompok
 
