@@ -1,160 +1,159 @@
-# KasBaksos Kampus — Portal Donasi & Kas Baksos Kampus
+# KasBaksos Kampus
 
-> **Tugas Besar Akhir Semester (UAS) — Cloud Computing & Containerization**  
-> **Topik #10**: Portal Donasi & Kas Baksos Kampus  
-> **Dosen Pengampu**: CSO
+Portal pencatatan dan transparansi dana bakti sosial mahasiswa berbasis kontainer. Aplikasi ini menghubungkan dua entitas data yang saling tervalidasi: **donasi masuk (`donations`)** dan **pengeluaran bantuan (`expenses`)**, dengan distribusi beban melalui Nginx Load Balancer, persistensi data di Docker Named Volume, uji performa Grafana k6, serta otomatisasi deployment menggunakan Jenkins.
 
-Aplikasi web fullstack berbasis kontainer untuk pencatatan transparansi dana sosial mahasiswa (terinspirasi dari Kitabisa.com) yang menghubungkan entitas **Donasi Masuk (`donations`)** dan **Pos Pengeluaran Bantuan (`expenses`)**, lengkap dengan **Nginx Reverse Proxy Load Balancer (Round Robin)**, **Horizontal Scaling Docker Compose**, **Docker Named Volume (`social-charity-data`)**, pengujian beban **Grafana k6**, dan otomatisasi **Jenkins CI/CD**.
+**Mata Kuliah:** Cloud Computing & Containerization (Tugas Besar UAS)  
+**Topik:** #10 — Portal Donasi & Kas Baksos Kampus  
+**Dosen Pengampu:** CSO
 
----
+## Anggota Kelompok
 
-## 1. Anggota Tim & Pembagian Peran
+| Nama | NIM | Peran |
+|---|---|---|
+| Lovind Luthfan Hakeem Firdaus | 101012330245 | DevOps — Docker Compose, Nginx LB, k6, Jenkins CI/CD |
+| Ibrahim Abdul Halim | 101012300384 | Backend — Python Flask REST API & SQLite WAL |
+| Haifa Mohammad Adam | 101012330060 | Frontend — HTML, CSS, Vanilla JS (`fetch()`) |
 
-| No | Nama | NIM | Peran | Branch Kerja |
-|---|---|---|---|---|
-| 1 | Lovind Luthfan Hakeem Firdaus | 101012330245 | DevOps (Docker, Nginx LB, k6, Jenkins CI/CD) | `feat/devops` / `main` |
-| 2 | Ibrahim Abdul Halim | 101012300384 | Backend Developer (Python Flask REST API & SQLite) | `feat/backend` |
-| 3 | Haifa Mohammad Adam | 101012330060 | Frontend Developer (HTML, CSS, Vanilla JS `fetch()`) | `feat/frontend` |
+## Fitur Utama
 
-> Dokumen spesifikasi detail untuk pengembangan tiap peran tersedia di:
-> - [PRD Backend](docs/PRD_BACKEND.md)
-> - [PRD Frontend](docs/PRD_FRONTEND.md)
+- **Riwayat Arus Kas:** Satu halaman kronologis yang menggabungkan uang masuk (`donations`) dan uang keluar (`expenses`), lengkap dengan filter arah transaksi.
+- **Alur Verifikasi & Penyaluran:** Donasi baru masuk sebagai `Pending` dan baru menambah saldo kas setelah diverifikasi. Pengeluaran (`Diajukan` → `Disalurkan` / `Dibatalkan`) divalidasi langsung terhadap saldo kas tersedia sehingga saldo tidak bisa minus.
+- **Tampilan Donatur & Mode Panitia:** Secara bawaan antarmuka menampilkan mode baca untuk publik beserta form donasi. Toggle **Mode Panitia** menampilkan tombol verifikasi, penolakan, dan pencatatan pengeluaran.
+- **Filter & Pencarian:** Filter berdasarkan kategori (`Bencana Alam`, `Pendidikan`, `Kesehatan`, `Panti Asuhan`, `Lingkungan`, `Baksos Umum`), status, dan kata kunci pada kedua entitas.
+- **Indikator Load Balancer:** Footer menampilkan Container ID dari header `X-Handled-By` beserta tombol **Uji LB** untuk memverifikasi distribusi Round Robin secara langsung.
 
----
+## Arsitektur
 
-## 2. Arsitektur Jaringan & Storage
-
-Seluruh layanan berjalan terisolasi di dalam **Custom Bridge Network (`app-net`)** menggunakan Docker Embedded DNS (tanpa hardcode IP). Kontainer `backend` tidak mengekspos port host secara langsung agar dapat di-scale secara dinamis (`--scale backend=N`), dan seluruh data persisten tersimpan di Docker Named Volume **`social-charity-data`**.
+Seluruh layanan berjalan terisolasi pada custom bridge network `app-net` menggunakan Embedded DNS Docker tanpa hardcode IP. Kontainer `backend` hanya membuka port internal `5000` agar dapat diskalakan secara dinamis, dan database SQLite (mode WAL) disimpan pada Docker Named Volume `social-charity-data`.
 
 ```mermaid
 flowchart LR
-    Client["Browser / Grafana k6"] -->|"HTTP :8080"| Nginx["Nginx Reverse Proxy & Static UI\n(Port 8080:80 | Round Robin + X-Handled-By)"]
+    Client["Browser / Grafana k6"] -->|"HTTP :8080"| Nginx["Nginx Reverse Proxy & Static UI\n(8080:80 | Round Robin)"]
 
     subgraph AppNet["Docker Custom Bridge Network (app-net)"]
-        Nginx -->|"Embedded DNS :5000"| B1["backend-1\n(Flask + Gunicorn)"]
-        Nginx -->|"Embedded DNS :5000"| B2["backend-2\n(Flask + Gunicorn)"]
-        Nginx -->|"Embedded DNS :5000"| B3["backend-N\n(Flask + Gunicorn)"]
-        B1 --> Vol[("Named Volume\nsocial-charity-data\n(/data/charity.db - SQLite WAL)")]
+        Nginx -->|"backend:5000"| B1["backend-1\nFlask + Gunicorn"]
+        Nginx -->|"backend:5000"| B2["backend-2\nFlask + Gunicorn"]
+        Nginx -->|"backend:5000"| BN["backend-N\nFlask + Gunicorn"]
+        B1 --> Vol[("Named Volume\nsocial-charity-data\n/data/charity.db")]
         B2 --> Vol
-        B3 --> Vol
+        BN --> Vol
     end
 ```
 
----
-
-## 3. Struktur Repositori
+## Struktur Proyek
 
 ```text
 KasBaksosKampus/
-├── backend/                # REST API Python (Flask + Gunicorn + SQLite WAL)
-│   ├── app.py
-│   ├── db.py
+├── backend/
+│   ├── app.py              # REST API Flask & logika relasi saldo
+│   ├── db.py               # Koneksi SQLite (WAL mode), skema, & seed data
 │   └── requirements.txt
-├── frontend/               # Antarmuka Web Statis (HTML5, CSS3, Vanilla JS)
+├── frontend/
 │   ├── index.html
 │   ├── css/styles.css
-│   └── js/{api.js, app.js}
-├── docs/                   # PRD Backend, PRD Frontend, & Panduan Video Demo
-│   ├── PRD_BACKEND.md
-│   ├── PRD_FRONTEND.md
-│   └── DEMO_SCRIPT.md
-├── tests/                  # Skrip stress test Grafana k6
-│   └── stress_test.js
-├── Dockerfile              # Image builder untuk layanan backend
-├── Dockerfile.nginx        # Image builder untuk layanan Nginx + static frontend
-├── nginx.conf              # Konfigurasi Reverse Proxy Round Robin & X-Handled-By
-├── docker-compose.yml      # Orkestrasi multi-container, app-net, social-charity-data
-├── Jenkinsfile             # Pipeline CI/CD 4 Stages (Checkout, Syntax, Deploy, Health)
+│   └── js/
+│       ├── api.js          # Wrapper fetch() (relative URL) & pembaca X-Handled-By
+│       └── app.js          # Render UI, filter, form, dan workflow status
+├── tests/
+│   └── stress_test.js      # Skrip load/stress test Grafana k6
+├── Dockerfile              # Image backend (Python 3.12 + Gunicorn)
+├── Dockerfile.nginx        # Image Nginx + static frontend
+├── nginx.conf              # Upstream Round Robin & proxy API
+├── docker-compose.yml      # Definisi layanan, app-net, & social-charity-data
+├── Jenkinsfile             # Pipeline CI/CD 4 stage
 └── README.md
 ```
 
----
+## Daftar Endpoint API
 
-## 4. Daftar Endpoint API
+Seluruh respons menyertakan header `X-Handled-By: <container_id>` serta field `"container_id"` di body JSON.
 
-Semua respons API menyertakan header `X-Handled-By: <container_id>` dan field JSON `"container_id"`.
-
-| Method | Endpoint | Deskripsi |
+| Method | Endpoint | Keterangan |
 |---|---|---|
-| `GET` | `/health` | Health check layanan + identitas kontainer |
-| `GET` | `/summary` | Ringkasan total donasi terverifikasi, pengeluaran, saldo kas, dan progress |
-| `GET` | `/donations` | Daftar donasi masuk (mendukung `?category=`, `?status=`, `?search=`) |
-| `POST` | `/donations` | Tambah donasi baru |
-| `PUT` | `/donations/{id}` | Edit data/status donasi |
-| `PATCH` | `/donations/{id}/status` | Ubah status verifikasi donasi (`Pending` → `Terverifikasi` / `Ditolak`) |
-| `DELETE` | `/donations/{id}` | Hapus donasi (dengan validasi saldo kas) |
-| `GET` | `/expenses` | Daftar pos pengeluaran bantuan (mendukung `?category=`, `?status=`, `?search=`) |
-| `POST` | `/expenses` | Catat pengeluaran bantuan baru (validasi saldo cukup) |
-| `PUT` | `/expenses/{id}` | Edit data/status pengeluaran |
-| `PATCH` | `/expenses/{id}/status` | Ubah status pengeluaran (`Diajukan` → `Disalurkan` / `Dibatalkan`) |
-| `DELETE` | `/expenses/{id}` | Hapus pengeluaran bantuan |
+| `GET` | `/health` | Cek status layanan, koneksi database, dan ID kontainer |
+| `GET` | `/summary` | Ringkasan dana terverifikasi, pending, pengeluaran aktif, dan saldo kas |
+| `GET` | `/donations` | Daftar donasi (query opsional: `category`, `status`, `search`) |
+| `GET` | `/donations/{id}` | Detail satu data donasi |
+| `POST` | `/donations` | Tambah donasi baru (status awal `Pending`) |
+| `PUT` | `/donations/{id}` | Perbarui data donasi |
+| `PATCH` | `/donations/{id}/status` | Ubah status (`Pending` → `Terverifikasi` / `Ditolak`) |
+| `DELETE` | `/donations/{id}` | Hapus donasi (ditolak `400` bila menyebabkan saldo minus) |
+| `GET` | `/expenses` | Daftar pengeluaran (query opsional: `category`, `status`, `search`) |
+| `GET` | `/expenses/{id}` | Detail satu data pengeluaran |
+| `POST` | `/expenses` | Catat pengeluaran baru (ditolak `400` bila melebihi saldo kas) |
+| `PUT` | `/expenses/{id}` | Perbarui data pengeluaran |
+| `PATCH` | `/expenses/{id}/status` | Ubah status (`Diajukan` → `Disalurkan` / `Dibatalkan`) |
+| `DELETE` | `/expenses/{id}` | Hapus data pengeluaran |
 
----
+## Menjalankan Secara Lokal
 
-## 5. Panduan Instalasi & Pengujian Lokal
+Build dan jalankan aplikasi dengan 3 replika backend:
 
-### Menjalankan Aplikasi dengan Horizontal Scaling (3 Replika)
 ```bash
 docker compose up -d --build --scale backend=3
 ```
-Buka aplikasi di browser: `http://localhost:8080`
 
-### Verifikasi Nginx Round Robin (`X-Handled-By`)
+Aplikasi dapat diakses di `http://localhost:8080`. Untuk menghentikan layanan:
+
 ```bash
-# PowerShell
-1..6 | ForEach-Object { (Invoke-WebRequest -Uri http://localhost:8080/health -UseBasicParsing).Headers["X-Handled-By"] }
-
-# Bash / Linux / macOS
-for i in {1..6}; do curl -sI http://localhost:8080/health | grep -i X-Handled-By; done
+docker compose down
 ```
 
-### Verifikasi Data Immunity (Named Volume `social-charity-data`)
-```bash
-# 1. Tambah data donasi via API/UI
-# 2. Hapus paksa semua kontainer backend
-docker rm -f $(docker compose ps -q backend)
+### Uji Distribusi Round Robin
 
-# 3. Jalankan kembali klaster backend
+```powershell
+# PowerShell
+1..6 | ForEach-Object {
+  $r = Invoke-WebRequest http://localhost:8080/health -UseBasicParsing
+  "Req $_ -> X-Handled-By: $($r.Headers['X-Handled-By'])"
+}
+```
+
+```bash
+# Bash
+for i in {1..6}; do
+  curl -sI http://localhost:8080/health | grep -i X-Handled-By
+done
+```
+
+### Uji Persistensi Data (Data Immunity)
+
+```powershell
+# Hapus paksa seluruh kontainer backend lalu jalankan kembali
+docker rm -f $(docker compose ps -q backend)
 docker compose up -d --scale backend=3
 
-# 4. Pastikan data tetap utuh
-curl -s http://localhost:8080/donations
+# Verifikasi data tetap ada
+curl.exe -s http://localhost:8080/donations
 ```
 
----
+## Pengujian Performa (Grafana k6)
 
-## 6. Hasil Benchmark Grafana k6 (1 Replika vs 3 Replika)
+Pengujian dijalankan menggunakan kontainer `grafana/k6` dengan skrip [`tests/stress_test.js`](tests/stress_test.js) pada endpoint `GET /summary` dan `GET /donations`. Profil beban naik bertahap selama 60 detik: `10s → 15 VUs`, `20s → 30 VUs`, `20s @ 30 VUs`, `10s → 0 VUs`.
 
-Pengujian dijalankan menggunakan kontainer `grafana/k6` dengan skrip [`tests/stress_test.js`](tests/stress_test.js) (ramp-up `10s → 15 VUs`, `20s → 30 VUs`, `20s @ 30 VUs`, `10s → 0 VUs`) pada endpoint `GET /summary` dan `GET /donations`:
+| Skenario | Replika | Total Request | RPS | Avg Latency | `p(95)` Latency | Error Rate |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 1 | 11.592 | 197,99 | 9,23 ms | 29,63 ms | 0,00% |
+| Scale-Out | 3 | 11.796 | 201,59 | 7,29 ms | 15,24 ms | 0,00% |
 
-| Skenario | Jumlah Replika | Total Requests | Virtual Users (Peak) | Throughput (RPS) | Avg Latency | Latency `p(95)` | Error Rate | Status Target (`p95 < 300ms`, `err < 1%`) |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Baseline | 1 Replika | 11,592 | 30 VUs | `197.99` | `9.23 ms` | `29.63 ms` | `0.00%` | **LULUS** |
-| Scale-Out | 3 Replika | 11,796 | 30 VUs | `201.59` | `7.29 ms` (-21.0%) | `15.24 ms` (-48.6%) | `0.00%` | **LULUS** |
+Pada kedua skenario, seluruh checks (status `200`, keberadaan header `X-Handled-By`, dan `container_id`) tercapai 100%, dengan latency `p(95)` jauh di bawah ambang `300 ms` dan tingkat error `0,00%`. Penambahan replika dari 1 menjadi 3 menurunkan `p(95)` sebesar **48,6%** dan rata-rata latency sebesar **21,0%**.
 
-> **Analisis Singkat**: Kedua skenario lulus 100% seluruh checks (`status 200`, header `X-Handled-By`, dan `container_id`) dengan `0.00%` error rate berkat SQLite WAL mode + `busy_timeout`. Penambahan replika dari 1 menjadi 3 membagi beban lalu lintas secara merata lewat Nginx Round Robin sehingga **memangkas tail latency `p(95)` hampir setengahnya** (`29.63 ms` → `15.24 ms`) dan menurunkan rata-rata latency sebesar **21.0%**.
+Perintah untuk menjalankan ulang uji:
 
-### Menjalankan Ulang Benchmark k6
-```bash
-docker run --rm -v "${PWD}/tests:/tests" \
-  -e BASE_URL=http://host.docker.internal:8080 \
-  -e PEAK_VUS=30 \
+```powershell
+docker run --rm -v "${PWD}/tests:/tests" `
+  -e BASE_URL=http://host.docker.internal:8080 `
+  -e PEAK_VUS=30 `
   grafana/k6 run /tests/stress_test.js
 ```
 
----
+## CI/CD Pipeline (Jenkins)
 
-## 7. Otomatisasi CI/CD Pipeline (Jenkins & GitHub Webhook)
+Berkas [`Jenkinsfile`](Jenkinsfile) menjalankan empat tahapan secara otomatis saat menerima event `push` ke branch `main` melalui GitHub Webhook:
 
-Berkas deklaratif [`Jenkinsfile`](Jenkinsfile) mengeksekusi 4 stage wajib secara otomatis setiap kali ada `git push` ke branch `main`:
+1. **Checkout SCM** — menarik source code terbaru dari repositori GitHub.
+2. **Syntax & Integrity Test** — memvalidasi sintaksis Python (`py_compile`) dan konfigurasi `docker compose config -q`.
+3. **Build & Scale Deploy** — membangun image backend dan Nginx lalu menjalankan klaster dengan `docker compose up -d --build --scale backend=2`.
+4. **Health Check Verification** — memastikan layanan aktif melalui `curl -fsSi` ke `/health` dan memeriksa header `X-Handled-By`.
 
-1. **Checkout SCM**: Menarik kode terbaru dari repositori GitHub.
-2. **Syntax & Integrity Test**: Menjalankan `python3 -m py_compile backend/app.py backend/db.py` dan `docker compose config -q`.
-3. **Build & Scale Deploy**: Membangun ulang image backend & Nginx (`Dockerfile` + `Dockerfile.nginx`) serta menjalankan klaster dengan `docker compose up -d --build --scale backend=2`.
-4. **Health Check Verification**: Menguji endpoint `GET /health` melalui Nginx menggunakan `curl -fsSi` dan memverifikasi header `X-Handled-By`.
-
-*(Panduan konfigurasi Webhook & skrip perekaman video demo 6–8 menit tersedia di [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).)*
-
-- **Status CI/CD**: Terhubung ke Jenkins lokal melalui GitHub Webhook (verified via `push` trigger).
-
-<!-- demo webhook trigger -->
+Integrasi Webhook menggunakan Personal Access Token (PAT) dan endpoint `/github-webhook/` dengan status build terakhir `SUCCESS`.
