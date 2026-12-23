@@ -18,18 +18,11 @@
   const parseDigits = (v) => Number(String(v || '').replace(/\D/g, '')) || 0;
 
   const dtf = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const rtf = new Intl.RelativeTimeFormat('id', { numeric: 'auto' });
 
   function formatDate(value) {
     if (!value) return '';
     const d = new Date(value);
     if (isNaN(d)) return String(value);
-    const diffSec = (d.getTime() - Date.now()) / 1000;
-    const abs = Math.abs(diffSec);
-    if (abs < 60) return 'baru saja';
-    if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
-    if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
-    if (abs < 7 * 86400) return rtf.format(Math.round(diffSec / 86400), 'day');
     return dtf.format(d);
   }
 
@@ -170,20 +163,16 @@
   }
 
   function renderSummary(s) {
-    const pct = Math.max(0, Math.min(100, s.progress_percentage));
-    $('#sumVerified').textContent = rupiah(s.total_donations_verified);
-    $('#sumTarget').textContent = s.target_amount ? rupiah(s.target_amount) : '-';
-    $('#sumPercent').textContent = `${Number(s.progress_percentage.toFixed(1)).toLocaleString('id-ID')}%`;
-    $('#sumDonors').textContent = nf.format(s.donor_count);
-    $('#sumPendingSmall').textContent = rupiah(s.total_donations_pending);
-    $('#progressBar').style.width = pct + '%';
-    $('#progressTrack').setAttribute('aria-valuenow', String(Math.round(pct)));
-
-    $('#kpiVerified').textContent = rupiah(s.total_donations_verified);
-    $('#kpiExpenses').textContent = rupiah(s.total_expenses_active);
-    $('#kpiBalance').textContent = rupiah(s.available_balance);
-    $('#kpiPending').textContent = rupiah(s.total_donations_pending);
-    $('#bannerBalance').textContent = rupiah(s.available_balance);
+    const set = (sel, text) => {
+      const el = $(sel);
+      if (el) el.textContent = text;
+    };
+    set('#kpiBalance', rupiah(s.available_balance));
+    set('#kpiVerified', rupiah(s.total_donations_verified));
+    set('#kpiExpenses', rupiah(s.total_expenses_active));
+    set('#kpiPending', rupiah(s.total_donations_pending));
+    set('#sumDonors', `${nf.format(s.donor_count)} orang`);
+    set('#bannerBalance', rupiah(s.available_balance));
     updateExpenseHint();
   }
 
@@ -210,7 +199,7 @@
         icon: '📦',
         title: f.search ? `Tidak ada pengeluaran yang cocok dengan “${f.search}”` : 'Belum ada pengeluaran di kategori ini',
         text: 'Catat penyaluran dana agar kas tetap transparan.',
-        action: '<button class="btn btn-secondary" type="button" data-open="expense">+ Catat Pengeluaran</button>',
+        action: '<button class="btn btn-secondary admin-only" type="button" data-open="expense">+ Catat Pengeluaran</button>',
       }),
     },
   };
@@ -259,6 +248,83 @@
       return;
     }
     $(cfg.el).innerHTML = items.map(cfg.card).join('');
+    renderLedger();
+  }
+
+  let ledgerFilter = 'all';
+
+  function renderLedger() {
+    const listEl = $('#listLedger');
+    const countEl = $('#countLedger');
+    if (!listEl || !countEl) return;
+
+    const entries = [
+      ...state.data.donations.map((d) => ({
+        kind: 'in',
+        time: d.created_at || '',
+        id: d.id,
+        title: d.display_name,
+        category: d.category,
+        note: d.message ? `“${d.message}”` : '',
+        amount: d.amount,
+        status: d.status,
+      })),
+      ...state.data.expenses.map((e) => ({
+        kind: 'out',
+        time: e.created_at || '',
+        id: e.id,
+        title: e.title,
+        category: e.category,
+        note: e.recipient ? `Ke ${e.recipient}` : '',
+        amount: e.amount,
+        status: e.status,
+      })),
+    ].sort((a, b) => String(b.time).localeCompare(String(a.time)) || b.id - a.id);
+
+    countEl.textContent = entries.length;
+    const filtered = ledgerFilter === 'all' ? entries : entries.filter((x) => x.kind === ledgerFilter);
+
+    if (!filtered.length) {
+      listEl.innerHTML = `
+        <div class="empty">
+          <h3>Belum ada riwayat arus kas</h3>
+          <p class="muted">Tambahkan donasi atau pengeluaran untuk mulai mencatat transparansi.</p>
+        </div>`;
+      return;
+    }
+
+    const iconIn = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
+    const iconOut = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+
+    listEl.innerHTML = filtered
+      .map((item) => {
+        const isIn = item.kind === 'in';
+        const isPending = item.status === 'Pending' || item.status === 'Diajukan';
+        const isCancelled = item.status === 'Ditolak' || item.status === 'Dibatalkan';
+        const stateClass = isCancelled ? 'is-cancelled' : isPending ? 'is-pending' : isIn ? 'is-settled-in' : 'is-settled-out';
+        const statusTone = isCancelled ? 'dot-muted' : isPending ? 'dot-amber' : 'dot-green';
+        const sign = isIn ? '+' : '−';
+        return `
+          <div class="ledger-row ${stateClass}">
+            <div class="ledger-icon" title="${isIn ? 'Uang Masuk' : 'Uang Keluar'}">${isIn ? iconIn : iconOut}</div>
+            <div class="ledger-main">
+              <div class="ledger-title-line">
+                <strong>${escapeHtml(item.title)}</strong>
+                <span class="ledger-cat">${escapeHtml(item.category)}</span>
+              </div>
+              ${item.note ? `<p class="ledger-note">${escapeHtml(item.note)}</p>` : ''}
+            </div>
+            <div class="ledger-right">
+              <div class="ledger-amount">${sign} ${escapeHtml(rupiah(item.amount))}</div>
+              <div class="ledger-meta">
+                <span>${escapeHtml(formatDate(item.time))}</span>
+                <span class="sep">·</span>
+                <span class="ledger-status"><span class="status-dot ${statusTone}"></span>${escapeHtml(item.status)}</span>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
   }
 
   function skeletonCards(n) {
@@ -279,8 +345,10 @@
     const id = escapeHtml(d.id);
     const meta = [!anon && d.nim ? escapeHtml(d.nim) : '', escapeHtml(formatDate(d.created_at))].filter(Boolean).join(' · ');
     const workflow = d.status === DS.pending
-      ? `<button class="btn btn-sm btn-success" data-action="verify" data-id="${id}">✓ Verifikasi</button>
-         <button class="btn btn-sm btn-danger-outline" data-action="reject" data-id="${id}">✕ Tolak</button>`
+      ? `<div class="card-actions">
+           <button class="btn btn-sm btn-success" data-action="verify" data-id="${id}">✓ Verifikasi</button>
+           <button class="btn btn-sm btn-danger-outline" data-action="reject" data-id="${id}">✕ Tolak</button>
+         </div>`
       : '';
     return `
       <article class="card don-card">
@@ -300,12 +368,7 @@
             ${statusBadge(d.status)}
           </div>
           ${d.message ? `<blockquote class="prayer">${escapeHtml(d.message)}</blockquote>` : ''}
-          <div class="card-actions">
-            ${workflow}
-            <span class="spacer"></span>
-            <button class="btn btn-sm btn-ghost" data-action="edit-donation" data-id="${id}">Edit</button>
-            <button class="btn btn-sm btn-ghost text-danger" data-action="delete-donation" data-id="${id}">Hapus</button>
-          </div>
+          ${workflow}
         </div>
       </article>`;
   }
@@ -314,8 +377,10 @@
     const cat = categoryInfo(e.category);
     const id = escapeHtml(e.id);
     const workflow = e.status === ES.submitted
-      ? `<button class="btn btn-sm btn-success" data-action="distribute" data-id="${id}">✓ Tandai Disalurkan</button>
-         <button class="btn btn-sm btn-danger-outline" data-action="cancel" data-id="${id}">✕ Batalkan</button>`
+      ? `<div class="card-actions">
+           <button class="btn btn-sm btn-success" data-action="distribute" data-id="${id}">✓ Salurkan Dana</button>
+           <button class="btn btn-sm btn-danger-outline" data-action="cancel" data-id="${id}">✕ Tolak</button>
+         </div>`
       : '';
     return `
       <article class="card exp-card ${e.status === ES.cancelled ? 'is-cancelled' : ''}">
@@ -333,12 +398,7 @@
             ${statusBadge(e.status)}
           </div>
           ${e.notes ? `<p class="notes">${escapeHtml(e.notes)}</p>` : ''}
-          <div class="card-actions">
-            ${workflow}
-            <span class="spacer"></span>
-            <button class="btn btn-sm btn-ghost" data-action="edit-expense" data-id="${id}">Edit</button>
-            <button class="btn btn-sm btn-ghost text-danger" data-action="delete-expense" data-id="${id}">Hapus</button>
-          </div>
+          ${workflow}
         </div>
       </article>`;
   }
@@ -346,6 +406,10 @@
   const findItem = (kind, id) => state.data[kind].find((x) => String(x.id) === String(id));
 
   async function refresh(kind) {
+    if (kind === 'ledger') {
+      await Promise.all([loadSummary(), loadList('donations', { quiet: true }), loadList('expenses', { quiet: true })]);
+      return;
+    }
     await Promise.all([loadSummary(), loadList(kind, { quiet: true })]);
   }
 
@@ -677,17 +741,27 @@
       t.classList.toggle('active', active);
       t.setAttribute('aria-selected', String(active));
     });
+    const ledgerPanel = $('#panel-ledger');
+    if (ledgerPanel) ledgerPanel.hidden = kind !== 'ledger';
     $('#panel-donations').hidden = kind !== 'donations';
     $('#panel-expenses').hidden = kind !== 'expenses';
-    if (!state.loaded[kind]) loadList(kind);
+    if (kind === 'ledger') {
+      if (!state.loaded.donations) loadList('donations');
+      if (!state.loaded.expenses) loadList('expenses');
+      renderLedger();
+    } else if (!state.loaded[kind]) {
+      loadList(kind);
+    }
   }
 
   function renderFilterControls() {
-    const chipHtml =
-      `<button class="chip active" type="button" data-value="">✨ Semua</button>` +
-      C.categories.map((c) => `<button class="chip" type="button" data-value="${escapeHtml(c.value)}">${c.icon} ${escapeHtml(c.label)}</button>`).join('');
-    $('#chipsDonations').innerHTML = chipHtml;
-    $('#chipsExpenses').innerHTML = chipHtml;
+    const catOpts =
+      `<option value="">Semua Kategori</option>` +
+      C.categories.map((c) => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</option>`).join('');
+    const catDon = $('#categoryDonations');
+    const catExp = $('#categoryExpenses');
+    if (catDon) catDon.innerHTML = catOpts;
+    if (catExp) catExp.innerHTML = catOpts;
 
     const opts = (statuses) =>
       `<option value="">Semua Status</option>` + statuses.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -727,19 +801,18 @@
     // Tabs
     $$('.tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
 
-    // Filter kategori
-    $$('.chips[data-scope]').forEach((group) =>
-      group.addEventListener('click', (e) => {
-        const chip = e.target.closest('.chip');
-        if (!chip) return;
-        const kind = group.dataset.scope;
-        $$('.chip', group).forEach((c) => c.classList.toggle('active', c === chip));
-        state.filters[kind].category = chip.dataset.value;
+    // Filter kategori (dropdown)
+    ['#categoryDonations', '#categoryExpenses'].forEach((sel) => {
+      const el = $(sel);
+      if (!el) return;
+      el.addEventListener('change', (e) => {
+        const kind = e.target.dataset.scope;
+        state.filters[kind].category = e.target.value;
         loadList(kind);
-      })
-    );
+      });
+    });
 
-    // Filter status
+    // Filter status (dropdown)
     ['#statusDonations', '#statusExpenses'].forEach((sel) =>
       $(sel).addEventListener('change', (e) => {
         const kind = e.target.dataset.scope;
@@ -807,17 +880,49 @@
 
     // Uji Load Balancer
     $('#btnTestLb').addEventListener('click', (e) => testLoadBalancer(e.currentTarget));
+
+    // Filter Riwayat Arus Kas
+    const ledgerChips = $('#chipsLedger');
+    if (ledgerChips) {
+      ledgerChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-ledger-filter]');
+        if (!chip) return;
+        ledgerFilter = chip.dataset.ledgerFilter;
+        $$('[data-ledger-filter]', ledgerChips).forEach((c) => c.classList.toggle('active', c === chip));
+        renderLedger();
+      });
+    }
+
+    // Mode Panitia (pisahkan tampilan Donatur vs aksi kelola Panitia)
+    const adminToggle = $('#adminModeToggle');
+    if (adminToggle) {
+      adminToggle.addEventListener('change', () => {
+        const active = adminToggle.checked;
+        document.body.classList.toggle('admin-mode', active);
+        try {
+          localStorage.setItem('kasbaksos_admin_mode', active ? '1' : '0');
+        } catch (_) {}
+      });
+    }
   }
 
   /* ============================== Init ============================== */
   function init() {
     $('#donMessage').maxLength = C.messageMaxLength;
     $('#expNotes').maxLength = C.notesMaxLength;
+    let savedAdmin = false;
+    try {
+      savedAdmin = localStorage.getItem('kasbaksos_admin_mode') === '1';
+    } catch (_) {}
+    document.body.classList.toggle('admin-mode', savedAdmin);
+    const adminToggle = $('#adminModeToggle');
+    if (adminToggle) adminToggle.checked = savedAdmin;
     renderFilterControls();
     bindEvents();
+    state.tab = 'ledger';
     loadSummary();
     loadList('donations');
-    loadList('expenses'); // dimuat juga agar jumlah di tab langsung terisi
+    loadList('expenses'); // dimuat juga agar jumlah di tab & log arus kas langsung terisi
   }
 
   init();
